@@ -24,7 +24,6 @@ This repository contains the reproducible code for causal distribution line faul
 └── PAGDoCalculusExplanation/       # CIDP/IDP identification and PAG bounds routines
 ```
 
-> **Copyright Note:** Pre-computed results, manuscript figures, and LaTeX tables are excluded from this repository to comply with IEEE copyright policy. All figures and tables can be generated locally using the steps below.
 
 ---
 
