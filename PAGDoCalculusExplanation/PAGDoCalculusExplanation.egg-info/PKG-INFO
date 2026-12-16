@@ -1,0 +1,160 @@
+Metadata-Version: 2.4
+Name: PAGDoCalculusExplanation
+Version: 0.1.0
+Summary: Tools for identification, evaluation and explanation of do-calculus effects on PAGs.
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: numpy>=1.24
+Requires-Dist: pandas>=2.0
+Requires-Dist: matplotlib>=3.7
+Requires-Dist: networkx>=3.0
+Requires-Dist: scipy>=1.10
+Requires-Dist: seaborn>=0.12
+Requires-Dist: pgmpy>=0.1.25
+Requires-Dist: causal-learn>=0.1.3.8
+Requires-Dist: psutil>=5.9
+Requires-Dist: pygraphviz>=1.11
+Requires-Dist: pydot>=1.4
+Dynamic: description
+Dynamic: description-content-type
+Dynamic: requires-dist
+Dynamic: requires-python
+Dynamic: summary
+
+# PAGDoCalculusExplanation
+
+Ferramentas para:
+
+- identificar efeitos causais em PAGs com `IDP` e `CIDP`;
+- avaliar numericamente expressões identificadas a partir de dados observacionais;
+- gerar explicações visuais do efeito de intervenções (`do`) sobre um alvo;
+- trabalhar com variáveis discretas, contínuas ou mistas no `evaluate` e no `evaluate_matrix`.
+
+## Estrutura principal
+
+- [IDP.py](/C:/Users/rafar/Documents/2026/PAGDoCalculusExplanation/IDP.py): identificação de efeitos marginais.
+- [CIDP.py](/C:/Users/rafar/Documents/2026/PAGDoCalculusExplanation/CIDP.py): identificação de efeitos condicionais.
+- [probUtils.py](/C:/Users/rafar/Documents/2026/PAGDoCalculusExplanation/probUtils.py): avaliação numérica do `Qop`.
+- [probUtilsSafe.py](/C:/Users/rafar/Documents/2026/PAGDoCalculusExplanation/probUtilsSafe.py): wrappers com proteção de memória.
+- [plot_utils.py](/C:/Users/rafar/Documents/2026/PAGDoCalculusExplanation/plot_utils.py): utilitários de visualização.
+- [do_explanation.py](/C:/Users/rafar/Documents/2026/PAGDoCalculusExplanation/do_explanation.py): explicação causal por nó.
+- [do_explanation_trace.py](/C:/Users/rafar/Documents/2026/PAGDoCalculusExplanation/do_explanation_trace.py): explicação causal por caminho.
+- [do_explanation_over_target_state.py](/C:/Users/rafar/Documents/2026/PAGDoCalculusExplanation/do_explanation_over_target_state.py): explicação focada em um estado específico do alvo.
+
+## Instalação
+
+Crie um ambiente virtual e instale as dependências:
+
+```powershell
+cd C:\Users\rafar\Documents\2026\PAGDoCalculusExplanation
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+Se quiser usar como pacote em modo editável, rode:
+
+```powershell
+cd C:\Users\rafar\Documents\2026\PAGDoCalculusExplanation
+pip install -e .
+```
+
+Nesse modo, o pacote aponta para a pasta local. Então, quando você editar os arquivos `.py`, a próxima importação já enxerga a versão nova sem precisar reinstalar.
+
+Se quiser evitar reinstalar dependências porque elas já estão no ambiente, pode usar:
+
+```powershell
+pip install -e . --no-deps
+```
+
+## Dependência de sistema
+
+Para o layout dos grafos, os plots usam Graphviz. Em especial, alguns módulos importam `pygraphviz`.
+
+Você precisa ter:
+
+- Graphviz instalado no sistema;
+- o Python package `pygraphviz` instalado com suporte ao Graphviz local.
+
+Se o ambiente tiver dificuldade com `pygraphviz`, o módulo [do_explanation_over_target_state.py](/C:/Users/rafar/Documents/2026/PAGDoCalculusExplanation/do_explanation_over_target_state.py) já aceita fallback para `pydot`, mas [do_explanation.py](/C:/Users/rafar/Documents/2026/PAGDoCalculusExplanation/do_explanation.py) e [do_explanation_trace.py](/C:/Users/rafar/Documents/2026/PAGDoCalculusExplanation/do_explanation_trace.py) ainda assumem `pygraphviz`.
+
+## Exemplo mínimo
+
+```python
+import pandas as pd
+from PAGDoCalculusExplanation import cidp, evaluate_matrix
+
+# G deve ser uma PAGMatrix (DataFrame quadrado com as marcas das arestas)
+# data deve conter uma coluna por variável do grafo
+
+result = cidp(G, x=["X"], y=["Y"], z=["Z"], verbose=False)
+
+if result["id"]:
+    dist = evaluate_matrix(
+        result,
+        data,
+        x="X",
+        y="Y",
+        z="Z",
+        amat=G,
+        continuous_bins=8,
+    )
+    print(dist)
+    print(dist.attrs["evaluation_mode"])
+```
+
+## Avaliação numérica
+
+As funções centrais são:
+
+- `evaluate(...)`: retorna uma tabela com colunas das variáveis e `prob`.
+- `evaluate_matrix(...)`: retorna uma matriz de `P(Y | do(X), Z)` organizada por valores de `Y` e `do(X)`.
+
+### Tipos de variável
+
+O avaliador agora reconhece três cenários:
+
+- `discrete`: mantém o comportamento antigo sem mudanças no fluxo;
+- `continuous`: discretiza automaticamente as variáveis contínuas em bins antes da avaliação;
+- `mixed`: discretiza apenas as variáveis contínuas e preserva as discretas.
+
+Os metadados ficam em `result.attrs`:
+
+- `evaluation_mode`
+- `variable_types`
+- `binning_info`
+
+Também é possível passar um mapa explícito:
+
+```python
+dist = evaluate_matrix(
+    result,
+    data,
+    x="X",
+    y="Y",
+    z="Z",
+    variable_types={"X": "continuous", "Y": "continuous", "Z": "discrete"},
+    continuous_bins=6,
+    continuous_strategy="quantile",
+)
+```
+
+## Plots
+
+Os plots passaram a ajustar textos longos automaticamente nesta ordem:
+
+1. quebra em espaços;
+2. se não bastar, quebra em `_`;
+3. se ainda não bastar, quebra em transições `camelCase` / `PascalCase`;
+4. por fim, reduz a fonte até um limite mínimo.
+
+Isso é aplicado a:
+
+- labels dos nós;
+- valores auxiliares mostrados abaixo dos nós;
+- células das tabelas dos rankings.
+
+## Observações
+
+- Sem `amat`, alguns casos intervisionais usam uma aproximação baseada em condicionamento observacional. Para resultados causais corretos, prefira passar a PAG/DAG em `amat=`.
+- Para bases grandes ou cardinalidade alta, use [probUtilsSafe.py](/C:/Users/rafar/Documents/2026/PAGDoCalculusExplanation/probUtilsSafe.py).
